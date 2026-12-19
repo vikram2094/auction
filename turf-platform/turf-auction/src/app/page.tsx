@@ -86,6 +86,14 @@ export default function LandingPage() {
                     <QrCode className="h-5 w-5" />
                     Join Auction
                   </Link>
+                  <Link
+                    href="/player-portal"
+                    className="broadcast-card inline-flex items-center gap-2.5 rounded-2xl px-6 py-4 text-sm font-black uppercase tracking-wider transition hover:opacity-85"
+                    style={{ borderColor: 'var(--border-subtle)', color: 'var(--color-accent)' }}
+                  >
+                    <Users className="h-5 w-5" />
+                    Player Portal
+                  </Link>
                 </div>
 
                 <form onSubmit={handleQuickJoin} className="mt-6 flex max-w-md gap-2">

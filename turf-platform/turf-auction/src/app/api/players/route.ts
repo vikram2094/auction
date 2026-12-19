@@ -29,6 +29,37 @@ export async function GET() {
   return NextResponse.json({ ok: true, profiles, matchStats });
 }
 
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+
+    if (body.action === 'upsert_profile' && body.profile?.id) {
+      const profiles = await readJsonArray<{ id: string }>(PROFILES_FILE);
+      const idx = profiles.findIndex((p) => p.id === body.profile.id);
+      if (idx >= 0) {
+        profiles[idx] = body.profile;
+      } else {
+        profiles.unshift(body.profile);
+      }
+      await writeJsonArray(PROFILES_FILE, profiles);
+      return NextResponse.json({ ok: true, profiles });
+    }
+
+    if (body.action === 'add_match_stat' && body.stat?.id) {
+      const stats = await readJsonArray<{ id: string }>(STATS_FILE);
+      if (!stats.some((s) => s.id === body.stat.id)) {
+        stats.unshift(body.stat);
+        await writeJsonArray(STATS_FILE, stats);
+      }
+      return NextResponse.json({ ok: true, matchStats: stats });
+    }
+
+    return NextResponse.json({ ok: false, error: 'Invalid action' }, { status: 400 });
+  } catch {
+    return NextResponse.json({ ok: false, error: 'Invalid request body' }, { status: 400 });
+  }
+}
+
 export async function DELETE(req: NextRequest) {
   try {
     const id = req.nextUrl.searchParams.get('id')?.trim();

@@ -3,7 +3,7 @@
 import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Gavel, LogIn, LogOut, Moon, PlusCircle, Sun, UserCheck, Users } from 'lucide-react';
+import { Award, Gavel, LogIn, LogOut, Moon, PlusCircle, Sun, UserCheck, Users } from 'lucide-react';
 import { useAuctionStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { AuthModal } from '@/components/AuthModal';
@@ -66,6 +66,7 @@ function NavbarInner() {
               { href: '/create', label: 'Create Auction', icon: PlusCircle },
               { href: '/join', label: 'Join Room', icon: Users },
               { href: '/registered-players', label: 'Registered Players', icon: UserCheck },
+              { href: '/player-portal', label: 'Player Portal', icon: Award },
             ].map((item) => {
               const active = pathname === item.href;
               return (

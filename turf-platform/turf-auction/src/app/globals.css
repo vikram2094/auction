@@ -68,6 +68,25 @@ body {
   border: 1px solid rgba(57, 133, 255, 0.35);
 }
 
+.portal-backdrop {
+  background-color: var(--bg-primary);
+  background-image:
+    radial-gradient(ellipse 75% 45% at 50% -10%, var(--glow-primary), transparent 65%),
+    radial-gradient(ellipse 55% 35% at 85% 10%, var(--glow-accent), transparent 60%);
+}
+
+.tech-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-card);
+  transition: background-color 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.identity-card-surface {
+  background: linear-gradient(145deg, #101C35 0%, #0B1528 55%, #111D34 100%);
+  border: 1px solid rgba(57, 133, 255, 0.38);
+  box-shadow: 0 22px 48px -18px rgba(38, 117, 245, 0.32);
+}
+
 @keyframes sold-stamp {
   0% {
     opacity: 0;

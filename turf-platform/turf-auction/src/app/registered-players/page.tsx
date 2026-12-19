@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Activity,
@@ -271,16 +272,25 @@ export default function RegisteredPlayersDashboardPage() {
                 </button>
               </>
             ) : (
-              <button
-                type="button"
-                disabled={publicProfiles.length === 0}
-                onClick={() => setSelectionMode(true)}
-                className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-xs font-black uppercase tracking-wider text-white shadow-lg transition hover:opacity-90 disabled:opacity-40"
-                style={{ backgroundColor: 'var(--color-primary)' }}
-              >
-                <Gavel className="h-4 w-4" />
-                Select Players for Auction
-              </button>
+              <>
+                <Link
+                  href="/player-portal/register"
+                  className="broadcast-card inline-flex items-center gap-2 rounded-xl px-4 py-3 text-xs font-black uppercase tracking-wider transition hover:opacity-85"
+                  style={{ borderColor: 'var(--border-subtle)', color: 'var(--color-accent)' }}
+                >
+                  + Register Player
+                </Link>
+                <button
+                  type="button"
+                  disabled={publicProfiles.length === 0}
+                  onClick={() => setSelectionMode(true)}
+                  className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-xs font-black uppercase tracking-wider text-white shadow-lg transition hover:opacity-90 disabled:opacity-40"
+                  style={{ backgroundColor: 'var(--color-primary)' }}
+                >
+                  <Gavel className="h-4 w-4" />
+                  Select Players for Auction
+                </button>
+              </>
             )}
           </div>
         </div>
