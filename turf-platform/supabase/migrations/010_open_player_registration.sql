@@ -32,7 +32,8 @@ CREATE POLICY "player_profiles_update_open"
   WITH CHECK (true);
 
 -- 3. Ensure player_profiles_public view includes auction_base_price and is readable by Turf Auction
-CREATE OR REPLACE VIEW public.player_profiles_public AS
+DROP VIEW IF EXISTS public.player_profiles_public;
+CREATE VIEW public.player_profiles_public AS
 SELECT
   id,
   user_id,
@@ -58,3 +59,4 @@ FROM public.player_profiles;
 
 GRANT SELECT ON public.player_profiles_public TO anon, authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.player_profiles TO anon, authenticated;
+
