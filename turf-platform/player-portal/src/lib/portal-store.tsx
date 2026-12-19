@@ -146,26 +146,56 @@ export function PortalStoreProvider({ children }: { children: React.ReactNode })
           localStorage.setItem(MATCH_STATS_KEY, JSON.stringify([]));
         }
 
-        // Sync real registered players from shared local API
-        fetch('/api/players', { cache: 'no-store' })
-          .then((r) => r.json())
-          .then((d) => {
-            if (d.ok && Array.isArray(d.profiles)) {
-              const realP = (d.profiles as PlayerProfileRecord[]).filter(
-                (pr) => !pr.id.startsWith('prof-demo-')
-              );
-              setProfiles(realP);
-              localStorage.setItem(PROFILES_KEY, JSON.stringify(realP));
+        // Sync real registered players from Supabase (when configured) or local API
+        const sb = getSupabaseClient();
+        if (sb) {
+          sb.auth.getUser().then(({ data }) => {
+            if (data.user) {
+              setUser({
+                id: data.user.id,
+                email: data.user.email,
+                display_name:
+                  (data.user.user_metadata?.display_name as string) ||
+                  data.user.email?.split('@')[0] ||
+                  'Player',
+                is_demo: false,
+              });
             }
-            if (d.ok && Array.isArray(d.matchStats)) {
-              const realM = (d.matchStats as PlayerMatchStatistic[]).filter(
-                (ms) => !ms.player_profile_id.startsWith('prof-demo-')
-              );
-              setMatchStats(realM);
-              localStorage.setItem(MATCH_STATS_KEY, JSON.stringify(realM));
-            }
-          })
-          .catch(() => {});
+          });
+          sb.from('player_profiles')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .then(({ data, error }) => {
+              if (!error && Array.isArray(data)) {
+                setProfiles(data as PlayerProfileRecord[]);
+                try {
+                  localStorage.setItem(PROFILES_KEY, JSON.stringify(data));
+                } catch {
+                  // ignore
+                }
+              }
+            });
+        } else {
+          fetch('/api/players', { cache: 'no-store' })
+            .then((r) => r.json())
+            .then((d) => {
+              if (d.ok && Array.isArray(d.profiles)) {
+                const realP = (d.profiles as PlayerProfileRecord[]).filter(
+                  (pr) => !pr.id.startsWith('prof-demo-')
+                );
+                setProfiles(realP);
+                localStorage.setItem(PROFILES_KEY, JSON.stringify(realP));
+              }
+              if (d.ok && Array.isArray(d.matchStats)) {
+                const realM = (d.matchStats as PlayerMatchStatistic[]).filter(
+                  (ms) => !ms.player_profile_id.startsWith('prof-demo-')
+                );
+                setMatchStats(realM);
+                localStorage.setItem(MATCH_STATS_KEY, JSON.stringify(realM));
+              }
+            })
+            .catch(() => {});
+        }
       } catch {
         setProfiles([]);
         setMatchStats([]);
@@ -342,6 +372,45 @@ export function PortalStoreProvider({ children }: { children: React.ReactNode })
         updated_at: now,
       };
 
+      if (!isDemoMode) {
+        const sb = getSupabaseClient();
+        if (sb) {
+          const payload = {
+            user_id: rec.user_id,
+            player_id: rec.player_id,
+            full_name: rec.full_name,
+            profile_photo: rec.profile_photo,
+            age: rec.age,
+            mobile: rec.mobile,
+            email: rec.email,
+            city: rec.city,
+            playing_role: rec.playing_role,
+            batting_style: rec.batting_style,
+            bowling_style: rec.bowling_style,
+            preferred_position: rec.preferred_position,
+            wicketkeeping: rec.wicketkeeping,
+            experience: rec.experience,
+            batting_rating: rec.batting_rating,
+            bowling_rating: rec.bowling_rating,
+            fielding_rating: rec.fielding_rating,
+            wicketkeeping_rating: rec.wicketkeeping_rating,
+            auction_base_price: rec.auction_base_price ?? null,
+          };
+          const { data: inserted, error: insErr } = await sb
+            .from('player_profiles')
+            .insert(payload)
+            .select()
+            .single();
+          if (insErr) {
+            return { ok: false, error: insErr.message };
+          }
+          if (inserted) {
+            commitProfiles((prev) => [inserted as PlayerProfileRecord, ...prev]);
+            return { ok: true, playerId: (inserted as PlayerProfileRecord).player_id };
+          }
+        }
+      }
+
       commitProfiles((prev) => [rec, ...prev]);
       if (isDemoMode) {
         fetch('/api/players', {
@@ -380,6 +449,20 @@ export function PortalStoreProvider({ children }: { children: React.ReactNode })
             : target.auction_base_price ?? null,
         updated_at: new Date().toISOString(),
       };
+      if (!isDemoMode) {
+        const sb = getSupabaseClient();
+        if (sb) {
+          const { error: updErr } = await sb
+            .from('player_profiles')
+            .update({
+              ...updates,
+              auction_base_price: updatedRec.auction_base_price ?? null,
+              updated_at: updatedRec.updated_at,
+            })
+            .eq('id', profileId);
+          if (updErr) return { ok: false, error: updErr.message };
+        }
+      }
       commitProfiles((prev) => prev.map((p) => (p.id === profileId ? updatedRec : p)));
       if (isDemoMode) {
         fetch('/api/players', {

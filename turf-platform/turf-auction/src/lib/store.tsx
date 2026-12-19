@@ -349,7 +349,50 @@ export function AuctionStoreProvider({ children }: { children: React.ReactNode }
   }, [isDemoMode]);
 
   const refreshPlayerProfilesFromPortal = useCallback(async () => {
-    if (!isDemoMode) return;
+    const applyProfiles = (realProfiles: PlayerProfileRecord[]) => {
+      setPlayerProfiles(realProfiles);
+      try {
+        localStorage.setItem(PROFILES_STORAGE_KEY, JSON.stringify(realProfiles));
+      } catch {
+        // ignore
+      }
+      const photoByProfileId = new Map(realProfiles.map((p) => [p.id, p.profile_photo]));
+      setAuctions((prev) => {
+        let changed = false;
+        const next: Record<string, AuctionBundle> = {};
+        for (const [k, b] of Object.entries(prev)) {
+          let bChanged = false;
+          const players = b.players.map((pl) => {
+            if (pl.player_profile_id && photoByProfileId.has(pl.player_profile_id)) {
+              const newPhoto = photoByProfileId.get(pl.player_profile_id) ?? null;
+              if (pl.avatar_url !== newPhoto) {
+                bChanged = true;
+                changed = true;
+                return { ...pl, avatar_url: newPhoto };
+              }
+            }
+            return pl;
+          });
+          next[k] = bChanged ? { ...b, players } : b;
+        }
+        return changed ? next : prev;
+      });
+    };
+
+    if (!isDemoMode) {
+      const sb = getSupabaseBrowserClient();
+      if (sb) {
+        const { data, error } = await sb
+          .from('player_profiles')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (!error && Array.isArray(data)) {
+          applyProfiles(data as PlayerProfileRecord[]);
+        }
+      }
+      return;
+    }
+
     try {
       const res = await fetch('/api/players', { cache: 'no-store' });
       const data = await res.json();
@@ -357,34 +400,7 @@ export function AuctionStoreProvider({ children }: { children: React.ReactNode }
         const realProfiles = (data.profiles as PlayerProfileRecord[]).filter(
           (pr) => !pr.id.startsWith('prof-demo-')
         );
-        setPlayerProfiles(realProfiles);
-        try {
-          localStorage.setItem(PROFILES_STORAGE_KEY, JSON.stringify(realProfiles));
-        } catch {
-          // ignore
-        }
-        // Keep photos synced on already-imported players inside auctions
-        const photoByProfileId = new Map(realProfiles.map((p) => [p.id, p.profile_photo]));
-        setAuctions((prev) => {
-          let changed = false;
-          const next: Record<string, AuctionBundle> = {};
-          for (const [k, b] of Object.entries(prev)) {
-            let bChanged = false;
-            const players = b.players.map((pl) => {
-              if (pl.player_profile_id && photoByProfileId.has(pl.player_profile_id)) {
-                const newPhoto = photoByProfileId.get(pl.player_profile_id) ?? null;
-                if (pl.avatar_url !== newPhoto) {
-                  bChanged = true;
-                  changed = true;
-                  return { ...pl, avatar_url: newPhoto };
-                }
-              }
-              return pl;
-            });
-            next[k] = bChanged ? { ...b, players } : b;
-          }
-          return changed ? next : prev;
-        });
+        applyProfiles(realProfiles);
       }
       if (data.ok && Array.isArray(data.matchStats)) {
         try {
@@ -399,9 +415,9 @@ export function AuctionStoreProvider({ children }: { children: React.ReactNode }
   }, [isDemoMode]);
 
   useEffect(() => {
-    if (!hydrated || !isDemoMode) return;
+    if (!hydrated) return;
     refreshPlayerProfilesFromPortal();
-  }, [hydrated, isDemoMode, refreshPlayerProfilesFromPortal]);
+  }, [hydrated, refreshPlayerProfilesFromPortal]);
 
   const removeRegisteredPlayerProfile = useCallback(
     async (profileId: string): Promise<ActionResult> => {
