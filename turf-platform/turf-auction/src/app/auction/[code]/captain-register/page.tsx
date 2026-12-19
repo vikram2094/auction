@@ -119,8 +119,8 @@ function CaptainMobileRegisterContent({ params }: { params: Promise<{ code: stri
   const selectedTeamObj = bundle.teams.find((t) => t.id === effectiveTeamId);
   const portalRegisterUrl =
     typeof window !== 'undefined'
-      ? `${window.location.protocol}//${window.location.hostname}:3002/register`
-      : 'http://localhost:3002/register';
+      ? `${window.location.origin}/player-portal/register`
+      : '/player-portal/register';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -330,14 +330,36 @@ export function AuctionStoreProvider({ children }: { children: React.ReactNode }
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
         channelRef.current?.postMessage({ type: 'SYNC_AUCTIONS', payload: next });
-        if (isDemoMode) {
-          for (const [k, b] of Object.entries(next)) {
-            if (prev[k] !== b) {
+        for (const [k, b] of Object.entries(next)) {
+          if (prev[k] !== b) {
+            if (isDemoMode) {
               fetch('/api/room-sync', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action: 'upsert_bundle', bundle: b }),
               }).catch(() => {});
+            } else {
+              const sb = getSupabaseBrowserClient();
+              if (sb) {
+                sb.from('auction_room_states')
+                  .upsert(
+                    {
+                      room_code: k,
+                      bundle: b,
+                      updated_at: new Date().toISOString(),
+                    },
+                    { onConflict: 'room_code' }
+                  )
+                  .then(({ error }) => {
+                    if (error) {
+                      fetch('/api/room-sync', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'upsert_bundle', bundle: b }),
+                      }).catch(() => {});
+                    }
+                  });
+              }
             }
           }
         }
@@ -444,8 +466,19 @@ export function AuctionStoreProvider({ children }: { children: React.ReactNode }
       } else {
         const sb = getSupabaseBrowserClient();
         if (sb) {
-          const { error } = await sb.from('player_profiles').delete().eq('id', profileId);
+          const { data, error } = await sb
+            .from('player_profiles')
+            .delete()
+            .eq('id', profileId)
+            .select('id');
           if (error) return { ok: false, error: error.message };
+          if (!data || data.length === 0) {
+            return {
+              ok: false,
+              error:
+                'Delete was blocked by Supabase RLS permissions. Run migration 011_allow_player_delete.sql in Supabase SQL Editor.',
+            };
+          }
         }
       }
 
@@ -474,25 +507,50 @@ export function AuctionStoreProvider({ children }: { children: React.ReactNode }
   );
 
   const syncRoomFromServer = useCallback(async (code: string): Promise<AuctionBundle | null> => {
-    if (!isDemoMode) return null;
     const normalized = code.trim().toUpperCase();
+    const applySyncedBundle = (remoteBundle: AuctionBundle) => {
+      setAuctions((prev) => {
+        const cur = prev[normalized];
+        if (
+          cur &&
+          cur.auction.updated_at === remoteBundle.auction.updated_at &&
+          cur.participants.length === remoteBundle.participants.length &&
+          cur.bids.length === remoteBundle.bids.length &&
+          cur.players.length === remoteBundle.players.length
+        ) {
+          return prev;
+        }
+        const next = { ...prev, [normalized]: remoteBundle };
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+    };
+
+    if (!isDemoMode) {
+      const sb = getSupabaseBrowserClient();
+      if (sb) {
+        const { data, error } = await sb
+          .from('auction_room_states')
+          .select('bundle')
+          .eq('room_code', normalized)
+          .maybeSingle();
+        if (!error && data?.bundle) {
+          const remoteBundle = data.bundle as AuctionBundle;
+          applySyncedBundle(remoteBundle);
+          return remoteBundle;
+        }
+      }
+    }
+
     try {
       const res = await fetch(`/api/room-sync?code=${encodeURIComponent(normalized)}`, { cache: 'no-store' });
       const data = await res.json();
       if (data.ok && data.bundle) {
-        setAuctions((prev) => {
-          const cur = prev[normalized];
-          if (cur && cur.auction.updated_at === data.bundle.auction.updated_at && cur.participants.length === data.bundle.participants.length && cur.bids.length === data.bundle.bids.length) {
-            return prev;
-          }
-          const next = { ...prev, [normalized]: data.bundle };
-          try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-          } catch {
-            // ignore
-          }
-          return next;
-        });
+        applySyncedBundle(data.bundle as AuctionBundle);
         return data.bundle as AuctionBundle;
       }
     } catch {
