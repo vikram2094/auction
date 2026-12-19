@@ -400,25 +400,18 @@ export function PortalStoreProvider({ children }: { children: React.ReactNode })
       if (!isDemoMode) {
         const sb = getSupabaseClient();
         if (sb) {
-          const { data: authData } = await sb.auth.getUser();
+          const { data: authData } = await sb.auth.getUser().catch(() => ({ data: { user: null } }));
           const authUser = authData.user;
-          if (!authUser) {
-            return {
-              ok: false,
-              error: 'Please sign in with your email account first so your profile can be saved to Supabase.',
-            };
-          }
-          // Ensure matching row exists in public.users for foreign key
-          await sb.from('users').upsert(
-            {
-              id: authUser.id,
-              email: authUser.email ?? input.email?.trim() ?? null,
-              display_name: input.full_name.trim(),
-            },
-            { onConflict: 'id' }
-          );
+          const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+          const guestUserId =
+            authUser?.id ??
+            (isUuid.test(activeUid) ? activeUid : null) ??
+            (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+              ? crypto.randomUUID()
+              : null);
+
           const payload = {
-            user_id: authUser.id,
+            user_id: guestUserId,
             player_id: rec.player_id,
             full_name: rec.full_name,
             profile_photo: rec.profile_photo,
@@ -447,8 +440,23 @@ export function PortalStoreProvider({ children }: { children: React.ReactNode })
             return { ok: false, error: insErr.message };
           }
           if (inserted) {
-            commitProfiles((prev) => [inserted as PlayerProfileRecord, ...prev]);
-            return { ok: true, playerId: (inserted as PlayerProfileRecord).player_id };
+            const saved = inserted as PlayerProfileRecord;
+            if (!authUser && saved.user_id) {
+              const guestUser: AppUser = {
+                id: saved.user_id,
+                display_name: saved.full_name,
+                email: saved.email,
+                is_demo: true,
+              };
+              setUser(guestUser);
+              try {
+                localStorage.setItem(USER_KEY, JSON.stringify(guestUser));
+              } catch {
+                // ignore
+              }
+            }
+            commitProfiles((prev) => [saved, ...prev]);
+            return { ok: true, playerId: saved.player_id };
           }
         }
       }
