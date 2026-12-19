@@ -271,7 +271,13 @@ export function PortalStoreProvider({ children }: { children: React.ReactNode })
 
   const myProfile = useMemo(() => {
     if (!user) return null;
-    return profiles.find((p) => p.user_id === user.id) ?? null;
+    const byUid = profiles.find((p) => p.user_id === user.id);
+    if (byUid) return byUid;
+    const cleanName = user.display_name?.trim().toLowerCase();
+    if (cleanName) {
+      return profiles.find((p) => p.full_name.trim().toLowerCase() === cleanName) ?? null;
+    }
+    return null;
   }, [profiles, user]);
 
   const registerProfile = useCallback(
@@ -283,7 +289,20 @@ export function PortalStoreProvider({ children }: { children: React.ReactNode })
       }
 
       const activeUid = user?.id ?? uid('user');
-      if (!user) loginDemo(input.full_name.trim());
+      if (!user) {
+        const nextUser: AppUser = {
+          id: activeUid,
+          display_name: input.full_name.trim() || 'Turf Player',
+          email: input.email?.trim() || null,
+          is_demo: true,
+        };
+        setUser(nextUser);
+        try {
+          localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
+        } catch {
+          // ignore
+        }
+      }
 
       if (profiles.some((p) => p.user_id === activeUid)) {
         return { ok: false, error: 'You already have a player profile.' };
@@ -333,7 +352,7 @@ export function PortalStoreProvider({ children }: { children: React.ReactNode })
       }
       return { ok: true, playerId };
     },
-    [commitProfiles, isDemoMode, loginDemo, profiles, user]
+    [commitProfiles, isDemoMode, profiles, user]
   );
 
   const updateProfile = useCallback(
