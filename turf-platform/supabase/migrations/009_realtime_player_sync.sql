@@ -57,3 +57,4 @@ BEGIN
     ALTER PUBLICATION supabase_realtime ADD TABLE public.player_profiles;
   END IF;
 END $$;
+
