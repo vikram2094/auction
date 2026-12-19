@@ -382,6 +382,14 @@ export function AuctionStoreProvider({ children }: { children: React.ReactNode }
     if (!isDemoMode) {
       const sb = getSupabaseBrowserClient();
       if (sb) {
+        const pubRes = await sb
+          .from('player_profiles_public')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (!pubRes.error && Array.isArray(pubRes.data)) {
+          applyProfiles(pubRes.data as PlayerProfileRecord[]);
+          return;
+        }
         const { data, error } = await sb
           .from('player_profiles')
           .select('*')

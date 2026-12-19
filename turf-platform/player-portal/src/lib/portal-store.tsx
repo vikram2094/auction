@@ -375,8 +375,25 @@ export function PortalStoreProvider({ children }: { children: React.ReactNode })
       if (!isDemoMode) {
         const sb = getSupabaseClient();
         if (sb) {
+          const { data: authData } = await sb.auth.getUser();
+          const authUser = authData.user;
+          if (!authUser) {
+            return {
+              ok: false,
+              error: 'Please sign in with your email account first so your profile can be saved to Supabase.',
+            };
+          }
+          // Ensure matching row exists in public.users for foreign key
+          await sb.from('users').upsert(
+            {
+              id: authUser.id,
+              email: authUser.email ?? input.email?.trim() ?? null,
+              display_name: input.full_name.trim(),
+            },
+            { onConflict: 'id' }
+          );
           const payload = {
-            user_id: rec.user_id,
+            user_id: authUser.id,
             player_id: rec.player_id,
             full_name: rec.full_name,
             profile_photo: rec.profile_photo,
