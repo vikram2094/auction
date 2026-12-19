@@ -1,36 +1,59 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TURF AUCTION — IPL-Style Cricket Team Auction Platform
 
-## Getting Started
+**Tagline:** *BUILD YOUR TEAM. WIN THE MATCH.*
 
-First, run the development server:
+TURF AUCTION is a real-time, IPL-broadcast-inspired cricket player auction platform built for turf cricket friend groups to form balanced teams in **3–5 minutes**.
+
+---
+
+## Tech Stack
+
+- **Framework:** Next.js (App Router) + React + TypeScript
+- **Styling:** Tailwind CSS (dark broadcast UI with turf green & gold accents)
+- **Backend & Realtime:** Supabase Auth, Supabase PostgreSQL (with RLS + atomic `FOR UPDATE` RPCs), and Supabase Realtime
+- **Local Demo Mode:** Automatically activates when Supabase environment variables are absent, using realistic sample data (`TURF24` live-ready lobby, `CUP99` completed results) and `BroadcastChannel` for same-browser multi-tab testing. *(Note: Local Demo Mode does not sync across separate devices.)*
+
+---
+
+## Features Implemented
+
+- **Landing Page (`/`):** Branding, Create/Join actions, quick room-code entry, How It Works, 3 Auction Modes overview, and Active/Previous Auctions.
+- **Create Auction (`/create`):** Configurable match name, player count, 2–6 teams, custom team names, starting purse, base price, bid increment, countdown timer (5–20s), reset-timer-on-bid toggle, min/max squad sizes, selection order, rating method, and bidding mode.
+- **Join Auction (`/join`, `/join/[code]`):** Room code entry, QR code & shareable invite link, duplicate participant prevention.
+- **Lobby & Player Registration (`/auction/[code]/lobby`):** QR code invitation, participant ready status, host captain assignment, manual player add/edit/remove, configurable/optional ratings, and Instant Auto-Draft (Mode 3).
+- **Live Auction Room (`/auction/[code]`):**
+  - Broadcast player spotlight card with ratings, base price, current bid, leading team, and SOLD/UNSOLD stamp animations.
+  - Server-synced countdown timer, `+10`, `+20`, `+50`, custom bid, and Pass controls.
+  - Live bid history & team purse indicators.
+  - Host Controls: Start, Pause, Resume, Skip, Mark Unsold, Re-auction Unsold, Undo Last Sale (with confirmation & audit log), End Auction, and **TV / Shared Screen Mode**.
+- **Team Dashboards (`/auction/[code]/teams`):** Per-team squad, captain, spending, remaining purse, incomplete-squad warning, and team rating comparison bars.
+- **Final Results (`/auction/[code]/results`):** Highest/lowest-priced players, unsold list, all team squads, and **Share Squads as Image (PNG)** canvas export.
+
+---
+
+## Setup Instructions
+
+### 1. Install Dependencies
+
+```bash
+npm install
+```
+
+### 2. Configure Supabase (Optional for Production Realtime)
+
+Copy `.env.example` to `.env.local` and fill in your Supabase project credentials:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
+```
+
+Run the SQL migration in `supabase/migrations/001_initial_schema.sql` inside your Supabase SQL Editor. It creates all 11 tables (`users`, `auctions`, `auction_settings`, `teams`, `auction_participants`, `players`, `player_ratings`, `auction_players`, `bids`, `team_players`, `auction_events`), indexes, Row Level Security (RLS) policies, Realtime publication, and atomic RPCs (`place_bid`, `finalize_player_sale`, `undo_last_sale`).
+
+### 3. Run Development Server
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Open `http://localhost:3000`.

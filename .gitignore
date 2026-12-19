@@ -32,6 +32,15 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+
+# nested monorepo build artifacts, dependencies & local data
+node_modules/
+.next/
+out/
+build/
+.data/
+turf-platform/.data/
 
 # vercel
 .vercel
