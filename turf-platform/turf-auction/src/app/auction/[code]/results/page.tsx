@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, use } from 'react';
+import React, { Suspense, use, useEffect } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Award, TrendingDown, UserX } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
@@ -12,9 +12,13 @@ import { enrichPlayers, enrichTeams } from '@/lib/auction-engine';
 
 function ResultsContent({ params }: { params: Promise<{ code: string }> }) {
   const { code } = use(params);
-  const { getAuctionByCode, getMatchByCode, hydrated } = useAuctionStore();
+  const { getAuctionByCode, getMatchByCode, syncRoomFromServer, hydrated } = useAuctionStore();
   const bundle = getAuctionByCode(code);
   const existingMatch = getMatchByCode(code);
+
+  useEffect(() => {
+    syncRoomFromServer(code);
+  }, [code, syncRoomFromServer]);
 
   if (!hydrated) {
     return (

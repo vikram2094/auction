@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, LayoutGrid, Monitor, Radio, Shield, Users } from 'lucide-react';
@@ -45,6 +45,7 @@ export function AuctionRoom({ roomCode }: { roomCode: string }) {
   const [bidError, setBidError] = useState<string | null>(null);
   const [statusOverlay, setStatusOverlay] = useState<'sold' | 'unsold' | null>(null);
   const [finalizing, setFinalizing] = useState(false);
+  const finalizingApIdRef = useRef<string | null>(null);
 
   const enrichedPlayers = useMemo(() => (bundle ? enrichPlayers(bundle) : []), [bundle]);
   const enrichedTeams = useMemo(() => (bundle ? enrichTeams(bundle) : []), [bundle]);
@@ -85,14 +86,20 @@ export function AuctionRoom({ roomCode }: { roomCode: string }) {
   const handleFinalize = useCallback(
     async (forceUnsold = false) => {
       if (!bundle || finalizing || !activeAp) return;
+      if (finalizingApIdRef.current === activeAp.id) return;
+      finalizingApIdRef.current = activeAp.id;
       setFinalizing(true);
       const willSell = !forceUnsold && Boolean(activeAp.highest_bidder_team_id) && activeAp.current_bid > 0;
       setStatusOverlay(willSell ? 'sold' : 'unsold');
 
       setTimeout(async () => {
-        await finalizeCurrentPlayer(bundle.auction.room_code, forceUnsold);
-        setStatusOverlay(null);
-        setFinalizing(false);
+        try {
+          await finalizeCurrentPlayer(bundle.auction.room_code, forceUnsold);
+        } finally {
+          setStatusOverlay(null);
+          setFinalizing(false);
+          finalizingApIdRef.current = null;
+        }
       }, 1250);
     },
     [bundle, finalizing, activeAp, finalizeCurrentPlayer]

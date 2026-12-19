@@ -1409,7 +1409,9 @@ export function AuctionStoreProvider({ children }: { children: React.ReactNode }
 
       commitAuctions((prev) => {
         const b = prev[normalized];
-        if (!b) return prev;
+        if (!b || b.auction.current_auction_player_id !== activeApId) return prev;
+        const recheck = validateBid(b, teamId, participantId, amount);
+        if (!recheck.ok) return prev;
         return {
           ...prev,
           [normalized]: {
@@ -1470,25 +1472,39 @@ export function AuctionStoreProvider({ children }: { children: React.ReactNode }
       commitAuctions((prev) => {
         const b = prev[normalized];
         if (!b) return prev;
+        const liveActiveAp = b.auction_players.find(
+          (ap) => ap.id === b.auction.current_auction_player_id && ap.status === 'active'
+        );
+        if (!liveActiveAp || liveActiveAp.id !== activeAp.id) return prev;
 
-        const nextTeams = isSold && winningTeamId
-          ? b.teams.map((t) =>
-              t.id === winningTeamId
-                ? { ...t, remaining_budget: Math.max(0, t.remaining_budget - finalPrice) }
-                : t
-            )
-          : b.teams;
+        const alreadyAssigned = b.team_players.some((tp) => tp.player_id === liveActiveAp.player_id);
+        const liveIsSold =
+          !forceUnsold &&
+          !alreadyAssigned &&
+          Boolean(liveActiveAp.highest_bidder_team_id) &&
+          liveActiveAp.current_bid > 0;
+        const liveWinningTeamId = liveIsSold ? liveActiveAp.highest_bidder_team_id! : null;
+        const liveFinalPrice = liveIsSold ? liveActiveAp.current_bid : 0;
+
+        const nextTeams =
+          liveIsSold && liveWinningTeamId
+            ? b.teams.map((t) =>
+                t.id === liveWinningTeamId
+                  ? { ...t, remaining_budget: Math.max(0, t.remaining_budget - liveFinalPrice) }
+                  : t
+              )
+            : b.teams;
 
         const nextTeamPlayers =
-          isSold && winningTeamId
+          liveIsSold && liveWinningTeamId
             ? [
                 ...b.team_players,
                 {
                   id: uid('tp'),
                   auction_id: b.auction.id,
-                  team_id: winningTeamId,
-                  player_id: activeAp.player_id,
-                  purchase_price: finalPrice,
+                  team_id: liveWinningTeamId,
+                  player_id: liveActiveAp.player_id,
+                  purchase_price: liveFinalPrice,
                   acquired_via: 'auction' as const,
                   created_at: now,
                 },
@@ -1496,13 +1512,13 @@ export function AuctionStoreProvider({ children }: { children: React.ReactNode }
             : b.team_players;
 
         const intermediateAps = b.auction_players.map((ap) =>
-          ap.id === activeAp.id
+          ap.id === liveActiveAp.id
             ? {
                 ...ap,
-                status: isSold ? ('sold' as const) : ('unsold' as const),
-                sold_price: isSold ? finalPrice : null,
-                sold_to_team_id: isSold ? winningTeamId : null,
-                sold_at: isSold ? now : null,
+                status: liveIsSold || alreadyAssigned ? ('sold' as const) : ('unsold' as const),
+                sold_price: liveIsSold ? liveFinalPrice : ap.sold_price,
+                sold_to_team_id: liveIsSold ? liveWinningTeamId : ap.sold_to_team_id,
+                sold_at: liveIsSold ? now : ap.sold_at,
               }
             : ap
         );
@@ -1536,11 +1552,11 @@ export function AuctionStoreProvider({ children }: { children: React.ReactNode }
                 id: uid('ev'),
                 auction_id: b.auction.id,
                 actor_user_id: user?.id ?? null,
-                event_type: isSold ? 'PLAYER_SOLD' : 'PLAYER_UNSOLD',
+                event_type: liveIsSold ? 'PLAYER_SOLD' : 'PLAYER_UNSOLD',
                 payload: {
-                  player_id: activeAp.player_id,
-                  team_id: winningTeamId,
-                  price: finalPrice,
+                  player_id: liveActiveAp.player_id,
+                  team_id: liveWinningTeamId,
+                  price: liveFinalPrice,
                 },
                 created_at: now,
               },
