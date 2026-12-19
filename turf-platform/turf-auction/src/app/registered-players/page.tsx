@@ -89,16 +89,17 @@ export default function RegisteredPlayersDashboardPage() {
     };
     loadStats();
 
+    const pollId = setInterval(() => {
+      refreshPlayerProfilesFromPortal();
+      loadStats();
+    }, 3000);
+
     if (isDemoMode) {
-      const id = setInterval(() => {
-        refreshPlayerProfilesFromPortal();
-        loadStats();
-      }, 2000);
-      return () => clearInterval(id);
+      return () => clearInterval(pollId);
     }
 
     const sb = getSupabaseBrowserClient();
-    if (!sb) return;
+    if (!sb) return () => clearInterval(pollId);
     const channel = sb
       .channel('registered-players-realtime')
       .on(
@@ -111,6 +112,7 @@ export default function RegisteredPlayersDashboardPage() {
       .subscribe();
 
     return () => {
+      clearInterval(pollId);
       sb.removeChannel(channel);
     };
   }, [isDemoMode, refreshPlayerProfilesFromPortal]);
