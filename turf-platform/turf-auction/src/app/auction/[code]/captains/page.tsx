@@ -28,6 +28,7 @@ function HostCaptainRegistrationContent({ params }: { params: Promise<{ code: st
   const {
     getAuctionByCode,
     syncRoomFromServer,
+    pushRoomToServer,
     hydrated,
     approveCaptain,
     rejectCaptain,
@@ -68,20 +69,16 @@ function HostCaptainRegistrationContent({ params }: { params: Promise<{ code: st
     }
   }, [origin]);
 
-  // Push current bundle to room-sync and poll for incoming mobile captain registrations
+  // Push current bundle to Supabase / room-sync and poll for incoming mobile captain registrations
   useEffect(() => {
     if (!bundle) return;
-    fetch('/api/room-sync', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'upsert_bundle', bundle }),
-    }).catch(() => {});
+    void pushRoomToServer(bundle);
 
     const id = setInterval(() => {
       syncRoomFromServer(bundle.auction.room_code);
     }, 1500);
     return () => clearInterval(id);
-  }, [bundle, syncRoomFromServer]);
+  }, [bundle, pushRoomToServer, syncRoomFromServer]);
 
   if (!mounted || !hydrated) {
     return <div className="p-8" style={{ color: 'var(--text-muted)' }}>Loading Captain Registration...</div>;

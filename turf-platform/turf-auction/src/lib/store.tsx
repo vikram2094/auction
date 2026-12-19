@@ -76,6 +76,7 @@ interface AuctionStoreContextValue {
   // Auction lifecycle
   getAuctionByCode: (code: string) => AuctionBundle | null;
   syncRoomFromServer: (code: string) => Promise<AuctionBundle | null>;
+  pushRoomToServer: (bundle: AuctionBundle) => Promise<void>;
   createAuction: (input: CreateAuctionInput) => Promise<ActionResult>;
   joinAuction: (code: string, displayName: string, asRole?: ParticipantRole) => Promise<ActionResult>;
   registerCaptainViaQR: (
@@ -324,6 +325,32 @@ export function AuctionStoreProvider({ children }: { children: React.ReactNode }
     return () => sub.subscription.unsubscribe();
   }, []);
 
+  const pushRoomToServer = useCallback(
+    async (bundle: AuctionBundle): Promise<void> => {
+      const code = bundle.auction.room_code.trim().toUpperCase();
+      if (!isDemoMode) {
+        const sb = getSupabaseBrowserClient();
+        if (sb) {
+          const { error } = await sb.from('auction_room_states').upsert(
+            {
+              room_code: code,
+              bundle,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'room_code' }
+          );
+          if (!error) return;
+        }
+      }
+      await fetch('/api/room-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'upsert_bundle', bundle }),
+      }).catch(() => {});
+    },
+    [isDemoMode]
+  );
+
   const commitAuctions = useCallback((updater: (prev: Record<string, AuctionBundle>) => Record<string, AuctionBundle>) => {
     setAuctions((prev) => {
       const next = updater(prev);
@@ -332,35 +359,7 @@ export function AuctionStoreProvider({ children }: { children: React.ReactNode }
         channelRef.current?.postMessage({ type: 'SYNC_AUCTIONS', payload: next });
         for (const [k, b] of Object.entries(next)) {
           if (prev[k] !== b) {
-            if (isDemoMode) {
-              fetch('/api/room-sync', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'upsert_bundle', bundle: b }),
-              }).catch(() => {});
-            } else {
-              const sb = getSupabaseBrowserClient();
-              if (sb) {
-                sb.from('auction_room_states')
-                  .upsert(
-                    {
-                      room_code: k,
-                      bundle: b,
-                      updated_at: new Date().toISOString(),
-                    },
-                    { onConflict: 'room_code' }
-                  )
-                  .then(({ error }) => {
-                    if (error) {
-                      fetch('/api/room-sync', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ action: 'upsert_bundle', bundle: b }),
-                      }).catch(() => {});
-                    }
-                  });
-              }
-            }
+            void pushRoomToServer(b);
           }
         }
       } catch {
@@ -368,7 +367,7 @@ export function AuctionStoreProvider({ children }: { children: React.ReactNode }
       }
       return next;
     });
-  }, [isDemoMode]);
+  }, [pushRoomToServer]);
 
   const refreshPlayerProfilesFromPortal = useCallback(async () => {
     const applyProfiles = (realProfiles: PlayerProfileRecord[]) => {
@@ -714,9 +713,10 @@ export function AuctionStoreProvider({ children }: { children: React.ReactNode }
       };
 
       commitAuctions((prev) => ({ ...prev, [code]: bundle }));
+      await pushRoomToServer(bundle);
       return { ok: true, roomCode: code };
     },
-    [commitAuctions, user]
+    [commitAuctions, pushRoomToServer, user]
   );
 
   const joinAuction = useCallback(
@@ -2913,6 +2913,7 @@ export function AuctionStoreProvider({ children }: { children: React.ReactNode }
       logout,
       getAuctionByCode,
       syncRoomFromServer,
+      pushRoomToServer,
       createAuction,
       joinAuction,
       registerCaptainViaQR,
@@ -2975,6 +2976,7 @@ export function AuctionStoreProvider({ children }: { children: React.ReactNode }
       logout,
       getAuctionByCode,
       syncRoomFromServer,
+      pushRoomToServer,
       createAuction,
       joinAuction,
       registerCaptainViaQR,
