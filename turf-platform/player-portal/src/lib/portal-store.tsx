@@ -274,16 +274,41 @@ export function PortalStoreProvider({ children }: { children: React.ReactNode })
   const signInSupabase = useCallback(async (email: string, password: string): Promise<ActionResult> => {
     const sb = getSupabaseClient();
     if (!sb) return { ok: false, error: 'Supabase not configured.' };
-    const { error } = await sb.auth.signInWithPassword({ email, password });
-    return error ? { ok: false, error: error.message } : { ok: true };
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) return { ok: false, error: error.message };
+    if (data.user) {
+      setUser({
+        id: data.user.id,
+        email: data.user.email,
+        display_name:
+          (data.user.user_metadata?.display_name as string) ||
+          data.user.email?.split('@')[0] ||
+          'Player',
+        is_demo: false,
+      });
+    }
+    return { ok: true };
   }, []);
 
   const signUpSupabase = useCallback(
     async (email: string, password: string, name: string): Promise<ActionResult> => {
       const sb = getSupabaseClient();
       if (!sb) return { ok: false, error: 'Supabase not configured.' };
-      const { error } = await sb.auth.signUp({ email, password, options: { data: { display_name: name } } });
-      return error ? { ok: false, error: error.message } : { ok: true };
+      const { data, error } = await sb.auth.signUp({
+        email,
+        password,
+        options: { data: { display_name: name } },
+      });
+      if (error) return { ok: false, error: error.message };
+      if (data.user) {
+        setUser({
+          id: data.user.id,
+          email: data.user.email,
+          display_name: name.trim() || data.user.email?.split('@')[0] || 'Player',
+          is_demo: false,
+        });
+      }
+      return { ok: true };
     },
     []
   );
